@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Tienda UTADEO — Universidad Jorge Tadeo Lozano</title>
+<meta name="description" content="Tienda demo UTADEO — carrito, filtro, persistencia y PayPal sandbox.">
+
+<!--
+  NOTA: coloca tus imágenes en la misma carpeta y nómbralas:
+    - img1.png
+    - img2.png
+    - img3.png
+  O actualiza las rutas en el array `productos` abajo.
+-->
+
+<style>
+  /* Paleta institucional aproximada (azul institucional Pantone 2955 C) */
+  :root{
+    --utadeo-blue: #003b6f;   /* Azul principal (aprox.) */
+    --utadeo-accent: #f28a00; /* acento cálido para llamadas a la acción */
+    --bg: #f6f8fb;
+    --card: #ffffff;
+    --muted: #556071;
+    --border: #e1e6ee;
+    --danger: #dc3545;
+    --success: #198754;
+  }
+  *{box-sizing:border-box}
+  body{
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    margin:0; padding:20px; background:linear-gradient(180deg,#f8fbfe 0%, #eef4fb 100%);
+    color:#0b1a2b;
+  }
+
+  header{
+    background:var(--utadeo-blue); color:white; padding:18px; border-radius:12px; display:flex; gap:16px; align-items:center;
+    box-shadow: 0 6px 18px rgba(3,17,34,0.08);
+  }
+  header .brand{
+    display:flex; gap:12px; align-items:center;
+  }
+  header .brand img{ width:56px; height:56px; object-fit:contain; border-radius:8px; background:white; padding:6px }
+  header h1{ font-size:20px; margin:0; letter-spacing:0.4px }
+  header p{ margin:0; opacity:0.95; font-size:13px }
+
+  main{ display:grid; grid-template-columns: 1fr 360px; gap:20px; margin-top:20px; align-items:start; }
+  /* Productos */
+  #productos{ display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:14px; }
+  .producto{
+    background:var(--card); border-radius:10px; padding:12px; border:1px solid var(--border);
+    display:flex; flex-direction:column; gap:8px; min-height:340px;
+  }
+  .producto img{ width:100%; height:200px; object-fit:cover; border-radius:8px; background:#f0f2f6 }
+  .producto h3{ margin:0; font-size:16px; color:#07233b }
+  .meta{ display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:auto }
+  .price{ font-weight:700; color:var(--utadeo-blue) }
+  .btn-add{ background:var(--utadeo-accent); border:none; color:white; padding:8px 10px; border-radius:8px; cursor:pointer; font-weight:600 }
+
+  /* Carrito (sidebar) */
+  .carrito{ background:var(--card); border-radius:10px; padding:16px; border:1px solid var(--border); box-shadow: 0 6px 18px rgba(2,12,30,0.04) }
+  .carrito h2{ margin:0 0 8px 0; font-size:18px; color:var(--utadeo-blue) }
+  #lista-carrito{ list-style:none; padding:0; margin:10px 0 0; display:flex; flex-direction:column; gap:8px; max-height:360px; overflow:auto }
+  #lista-carrito li{ display:flex; justify-content:space-between; gap:8px; align-items:center; padding:8px; border-radius:8px; border:1px solid var(--border) }
+  .qty{ display:flex; gap:6px; align-items:center }
+  .qty button{ padding:6px 8px; border-radius:6px; border:1px solid var(--border); background:transparent; cursor:pointer }
+  .remove{ background:var(--danger); color:white; border:none; padding:6px 8px; border-radius:6px; cursor:pointer }
+
+  .totales{ margin-top:12px; border-top:1px dashed var(--border); padding-top:12px; color:var(--muted); font-size:14px }
+  .totales .total{ font-size:18px; color:#07233b; font-weight:700 }
+
+  .acciones{ display:flex; gap:8px; margin-top:10px; flex-wrap:wrap }
+  .vaciar{ background:transparent; border:1px solid var(--border); padding:8px 10px; border-radius:8px; cursor:pointer }
+  .finalizar{ background:var(--utadeo-blue); color:white; border:none; padding:8px 10px; border-radius:8px; cursor:pointer }
+
+  .pago{ margin-top:12px; padding:10px; border-radius:8px; border:1px dashed var(--border); background:#fbfcff; font-size:13px }
+  .hint{ color:var(--muted); font-size:13px; margin-top:8px }
+
+  /* Responsivo */
+  @media (max-width:980px){
+    main{ grid-template-columns: 1fr; }
+    header{ flex-direction:column; align-items:flex-start; gap:8px }
+  }
+</style>
+</head>
+<body>
+
+<header role="banner">
+  <div class="brand">
+    <!-- Si tienes el logo, ponlo como logo-utadeo.png en la misma carpeta -->
+    <img src="logo-utadeo.png" alt="Logo UTADEO" onerror="this.style.display='none'">
+    <div>
+      <h1>Tienda UTADEO</h1>
+      <p>Marca: Universidad Jorge Tadeo Lozano — Productos académicos</p>
+    </div>
+  </div>
+  <div style="margin-left:auto;color:white;font-size:13px">Demo con carrito · Moneda: <strong>COP</strong></div>
+</header>
+
+<main id="main" tabindex="-1">
+
+  <!-- PRODUCTOS -->
+  <section id="productos" aria-live="polite" aria-busy="false"></section>
+
+  <!-- CARRO (sidebar) -->
+  <aside class="carrito" aria-label="Carrito de compras">
+    <h2>🛒 Carrito</h2>
+    <p><strong>Items: <span id="cantidad-carrito">0</span></strong></p>
+    <ul id="lista-carrito"></ul>
+
+    <div class="totales">
+      <p>Subtotal: <strong id="subtotal-text">$0</strong></p>
+      <p>Descuento: <strong id="descuento-text">$0</strong></p>
+      <p>Impuestos: <strong id="impuestos-text">$0</strong></p>
+      <p class="total">Total: <strong id="total-text">$0</strong></p>
+    </div>
+
+    <div class="acciones">
+      <button id="btn-vaciar" class="vaciar" type="button">🧼 Vaciar</button>
+      <button id="btn-finalizar" class="finalizar" type="button">✅ Finalizar</button>
+    </div>
+
+    <div class="pago">
+      <h3>💳 Método de pago</h3>
+      <div id="paypal-button-container" style="margin-top:10px; display:none;"></div>
+      <p class="hint">Modo demo: PayPal sandbox (client-id = <code>sb</code>). Se muestra solo si el total > 0.</p>
+    </div>
+  </aside>
+</main>
+
+<!-- PayPal SDK (sandbox client-id=sb). Cambia client-id por tu ID de pruebas -->
+<script src="https://www.paypal.com/sdk/js?client-id=sb&currency=COP&components=buttons"></script>
+
+<script>
+/* ============================
+   CONFIG
+   ============================ */
+const MONEDA = 'COP';
+const LOCALE = 'es-CO';
+const TAX_RATE = 0.00;   // si aplica IVA coloca 0.19 por ejemplo
+const DESCUENTO = 0.00; // descuento absoluto (COP)
+
+/* ============================
+   DATASET: productos (3 imágenes)
+   - Actualiza rutas si no usas img1.png/img2.png/img3.png
+   ============================ */
+const productos = [
+  { id: 101, nombre: "Cuaderno UTADEO — Edición Limitada", precio: 25000, categoria: "Papelería", img: "img1.png" },
+  { id: 102, nombre: "Mochila Institucional UTADEO", precio: 95000, categoria: "Accesorios", img: "img2.png" },
+  { id: 103, nombre: "Guía de Estudio — Materias Selectas", precio: 45000, categoria: "Publicaciones", img: "img3.png" }
+];
+
+/* ============================
+   SELECTORES / ESTADO
+   ============================ */
+const el = {
+  contProds: document.getElementById('productos'),
+  lista: document.getElementById('lista-carrito'),
+  subtotal: document.getElementById('subtotal-text'),
+  impuestos: document.getElementById('impuestos-text'),
+  descuento: document.getElementById('descuento-text'),
+  total: document.getElementById('total-text'),
+  cantidad: document.getElementById('cantidad-carrito'),
+  btnVaciar: document.getElementById('btn-vaciar'),
+  btnFinal: document.getElementById('btn-finalizar'),
+  paypal: document.getElementById('paypal-button-container')
+};
+let carrito = new Map();
+const money = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: MONEDA });
+
+/* ============================
+   RENDER PRODUCTOS
+   ============================ */
+function renderProductos(list){
+  el.contProds.setAttribute('aria-busy','true');
+  el.contProds.innerHTML = '';
+  if(!Array.isArray(list) || list.length === 0){
+    el.contProds.innerHTML = '<div style="padding:18px;background:white;border-radius:10px;border:1px solid #eee;">No hay productos. Añade items al array <code>productos</code>.</div>';
+    el.contProds.setAttribute('aria-busy','false');
+    return;
+  }
+  list.forEach(p=>{
+    const card = document.createElement('article');
+    card.className = 'producto';
+    card.innerHTML = `
+      <img src="${p.img}" alt="${p.nombre}">
+      <h3>${p.nombre}</h3>
+      <p style="margin:0;color:var(--muted);font-size:13px">${p.categoria}</p>
+      <div class="meta">
+        <div class="price">${money.format(Number(p.precio)||0)}</div>
+        <button class="btn-add" data-add="${p.id}">Agregar</button>
+      </div>
+    `;
+    const img = card.querySelector('img');
+    img.addEventListener('error', ()=>{ img.src = 'https://via.placeholder.com/420x300?text=Imagen+no+disponible'; img.alt = p.nombre + ' (sin imagen)'; });
+    el.contProds.appendChild(card);
+  });
+  el.contProds.setAttribute('aria-busy','false');
+}
+
+/* ============================
+   CARRITO / TOTALES / STORAGE
+   ============================ */
+function persist(){ localStorage.setItem('carrito', JSON.stringify(Array.from(carrito.entries()))); }
+function load(){ const s = localStorage.getItem('carrito'); if(s) carrito = new Map(JSON.parse(s)); }
+
+function totales(){
+  const subtotal = [...carrito.values()].reduce((acc,i)=> acc + Number(i.precio||0)*Number(i.cantidad||0), 0);
+  const desc = Math.min(DESCUENTO, subtotal);
+  const base = subtotal - desc;
+  const impuestos = +(base * TAX_RATE).toFixed(2);
+  const total = +(base + impuestos).toFixed(2);
+  const cantidad = [...carrito.values()].reduce((acc,i)=> acc + Number(i.cantidad||0), 0);
+  return { subtotal, descuento: desc, impuestos, total, cantidad };
+}
+
+function pintarCarrito(){
+  el.lista.innerHTML = '';
+  if(carrito.size===0){
+    el.lista.innerHTML = '<li style="opacity:0.7">El carrito está vacío.</li>';
+  } else {
+    carrito.forEach(it=>{
+      const li = document.createElement('li');
+      li.innerHTML = `
+        <div style="max-width:60%"><strong>${it.nombre}</strong><div style="color:var(--muted);font-size:13px">${money.format(it.precio)}</div></div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <div class="qty">
+            <button data-dec="${it.id}" aria-label="Disminuir">−</button>
+            <span style="min-width:22px;text-align:center">${it.cantidad}</span>
+            <button data-inc="${it.id}" aria-label="Aumentar">+</button>
+          </div>
+          <button class="remove" data-del="${it.id}" aria-label="Eliminar">🗑</button>
+        </div>
+      `;
+      el.lista.appendChild(li);
+    });
+  }
+  const t = totales();
+  el.subtotal.textContent = money.format(t.subtotal);
+  el.descuento.textContent = money.format(t.descuento);
+  el.impuestos.textContent = money.format(t.impuestos);
+  el.total.textContent = money.format(t.total);
+  el.cantidad.textContent = t.cantidad;
+
+  el.paypal.style.display = t.total > 0 ? 'block' : 'none';
+  renderPayPal(t.total);
+}
+
+/* Operaciones */
+function add(id){
+  const p = productos.find(x=> x.id === id);
+  if(!p) return alert('Producto no encontrado');
+  const it = carrito.get(id);
+  if(it) it.cantidad++; else carrito.set(id, {...p, cantidad:1});
+  persist(); pintarCarrito();
+}
+function dec(id){
+  const it = carrito.get(id); if(!it) return;
+  it.cantidad--; if(it.cantidad<=0) carrito.delete(id);
+  persist(); pintarCarrito();
+}
+function del(id){ carrito.delete(id); persist(); pintarCarrito(); }
+
+/* ============================
+   PAYPAL (sandbox)
+   ============================ */
+let paypalRenderedTotal = null;
+function renderPayPal(total){
+  if(!window.paypal) return;
+  if(total <= 0){ paypalRenderedTotal = null; el.paypal.innerHTML=''; return; }
+  if(paypalRenderedTotal === total && el.paypal.childElementCount>0) return;
+  paypalRenderedTotal = total;
+  el.paypal.innerHTML = '';
+  paypal.Buttons({
+    style:{layout:'vertical'},
+    createOrder:(data,actions)=> actions.order.create({
+      purchase_units:[{ amount:{ value: total.toFixed(2), currency_code: MONEDA } }]
+    }),
+    onApprove:(data,actions)=> actions.order.capture().then(details=>{
+      alert('Pago aprobado. Gracias, ' + (details?.payer?.name?.given_name || 'cliente') + '!');
+      carrito.clear(); persist(); pintarCarrito();
+    }),
+    onError: err=> { console.error(err); alert('Error en el pago (sandbox)'); }
+  }).render('#paypal-button-container');
+}
+
+/* ============================
+   EVENTOS
+   ============================ */
+document.addEventListener('click', e=>{
+  const addBtn = e.target.closest('[data-add]'); if(addBtn) return add(+addBtn.dataset.add);
+  const incBtn = e.target.closest('[data-inc]'); if(incBtn) return add(+incBtn.dataset.inc);
+  const decBtn = e.target.closest('[data-dec]'); if(decBtn) return dec(+decBtn.dataset.dec);
+  const delBtn = e.target.closest('[data-del]'); if(delBtn) return del(+delBtn.dataset.del);
+});
+el.btnVaciar.addEventListener('click', ()=>{ if(confirm('¿Vaciar carrito?')){ carrito.clear(); persist(); pintarCarrito(); }});
+el.btnFinal.addEventListener('click', ()=>{ if(carrito.size===0) return alert('Carrito vacío.'); alert('Pedido confirmado (simulado)'); carrito.clear(); persist(); pintarCarrito(); });
+
+/* ============================
+   INIT
+   ============================ */
+(function init(){
+  renderProductos(productos);
+  load();
+  pintarCarrito();
+  document.getElementById('main')?.focus({preventScroll:true});
+})();
+</script>
+</body>
+</html>
